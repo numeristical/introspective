@@ -5,6 +5,7 @@ from scipy.stats import beta, binom
 from sklearn.metrics import precision_recall_curve
 from sklearn.base import clone
 import warnings
+from .utils import is_categorical_dtype
 
 def plot_pr_curve(truth_vec, score_vec,
                   x_axis='precision', **kwargs):
@@ -128,6 +129,10 @@ def histogram_pair(value_vec, binary_vec, bins, smoothing_const=.01,
         yerr_mat_temp = beta.interval(1-error_bar_alpha,out1[0]+1,out0[0]+1)
         yerr_mat = np.vstack((yerr_mat_temp[0],yerr_mat_temp[1])) - probs
         yerr_mat[0,:] = -yerr_mat[0,:]
+        # The smoothed estimate can fall just outside the Beta interval
+        # (e.g. bins with all 0s or all 1s); matplotlib rejects negative
+        # error-bar lengths, so clip them at zero.
+        yerr_mat = np.clip(yerr_mat, 0, None)
         plt.errorbar(bin_centers[:len(probs)], probs,
                      yerr=yerr_mat, capsize=5)
         plt.xlim(bin_leftpts[0], bin_rightpts[-1])
@@ -367,7 +372,7 @@ def get_range_dict(df_in, max_pts=200, min_quantile=None, max_quantile=None):
     for col in df_in.columns:
         vals = df_in[col]
         has_nan = np.any(np.isnan(vals))
-        if df_in.dtypes[col] == 'O':
+        if is_categorical_dtype(df_in.dtypes[col]):
             rd[col] = np.array(vals.value_counts().index[:max_pts])
         else:
             left_val = np.min(vals) if min_quantile is None else np.nanquantile(vals, min_quantile)
@@ -416,7 +421,7 @@ def get_range_dict(df_in, max_pts=200):
     """
     rd = {}
     for col in df_in.columns:
-        if df_in.dtypes[col] == 'O':
+        if is_categorical_dtype(df_in.dtypes[col]):
             rd[col] = np.array(df_in[col].value_counts().index[:max_pts])
         else:
             unique_vals = np.unique(df_in[col])

@@ -1,31 +1,59 @@
 [build-system]
-requires = ["setuptools >= 77.0.3"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ml_insights"
-version = "1.1.0"
-dependencies = [
-    "pandas>=0.23",
-    "numpy>=1.23.5",
-    "matplotlib>=2.0.0",
-    "scikit-learn>=0.24.2",
-    "scipy>=1.6.0",
-    "splinecalib>=0.0.13"
-]
-authors = [
-  { name="Brian Lucena / Ramesh Sampath", email="brian@numeristical.com" },
-]
+dynamic = ["version"]
 description = "Package to calibrate and understand ML Models"
 readme = "README.md"
-requires-python = ">=3.8"
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "Operating System :: OS Independent",
+authors = [
+  { name = "Brian Lucena / Ramesh Sampath", email = "brian@numeristical.com" },
 ]
 license = "MIT"
-license-files = ["LICEN[CS]E*"]
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.23.5",
+    "pandas>=1.5",
+    "scipy>=1.9",
+    "matplotlib>=3.5",
+    "scikit-learn>=1.1",
+    "splinecalib>=0.0.13",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+# needed only for the SHAP reason-code functions in ml_insights.shap_insights
+xgboost = ["xgboost>=1.6"]
 
 [project.urls]
 Homepage = "https://github.com/numeristical/introspective"
+Documentation = "https://ml-insights.readthedocs.io"
 Issues = "https://github.com/numeristical/introspective/issues"
+
+[dependency-groups]
+test = ["pytest>=8"]
+dev = ["build", { include-group = "test" }]
+
+[tool.setuptools]
+packages = ["ml_insights"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = { attr = "ml_insights.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]

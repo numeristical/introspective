@@ -82,7 +82,12 @@ class ModelXRay(object):
         rows = []
         for val in values:
             sim_row = row.copy()
-            sim_row[col_idx] = val
+            # col_idx is a position; for a Series, pandas >= 3 would treat
+            # an integer key as a label, so set the value positionally
+            if isinstance(sim_row, pd.Series):
+                sim_row.iloc[col_idx] = val
+            else:
+                sim_row[col_idx] = val
             rows.append(sim_row)
         # If the row is a Series, make it into a DF
         if type(rows[0]) == pd.Series:
@@ -254,8 +259,14 @@ class ModelXRay(object):
             fig = ax.get_figure()
             fig.set_figwidth(10)
             fig.set_figheight(max(6, int(math.ceil(num_features*0.5))))
-        ax.boxplot(plot_data, notch=0, sym='+', vert=0, whis=1.5)
-        ax.set_yticklabels([columns[idx] for idx in sortind][-num_features:]);
+        try:
+            # matplotlib >= 3.10; `vert` is deprecated and removed in 3.13
+            ax.boxplot(plot_data, notch=0, sym='+', orientation='horizontal',
+                       whis=1.5)
+        except TypeError:
+            ax.boxplot(plot_data, notch=0, sym='+', vert=False, whis=1.5)
+        ax.set_yticks(np.arange(1, len(plot_data) + 1),
+                      labels=[columns[idx] for idx in sortind][-num_features:])
 
 
     def feature_dependence_plots(self, y_scaling='none', show_base_points=True, pts_selected='sample',

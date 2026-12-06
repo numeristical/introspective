@@ -69,3 +69,27 @@ References
 Lucena, B. 2018. Spline-Based Probability Calibration. https://arxiv.org/abs/1809.07751
 
 Alex Goldstein, Adam Kapelner, Justin Bleich, and Emil Pitkin. 2014. Peeking Inside the Black Box: Visualizing Statistical Learning With Plots of Individual Conditional Expectation. Journal of Computational and Graphical Statistics (March 2014)
+
+Development
+===========
+
+```bash
+pip install ".[xgboost]" --group test   # install, plus xgboost and test dependencies
+pytest                                   # run the test suite
+python -m build                          # build an sdist and wheel into dist/
+```
+
+The SHAP reason-code functions (`get_reason_score_matrix`, `predict_reason_strings`, etc.) need xgboost: install with `pip install "ml_insights[xgboost]"`.
+
+Releasing
+---------
+
+Releases are built and published by GitHub Actions (`.github/workflows/release.yml`); nothing is uploaded from a local machine.
+
+1. Update `__version__` in `ml_insights/__init__.py` and merge to `master`.
+2. Tag the merged commit and push the tag:
+   ```bash
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+3. The workflow checks that the tag matches `__version__`, builds the sdist and wheel, tests the wheel, uploads to PyPI via trusted publishing, and creates a GitHub Release.
