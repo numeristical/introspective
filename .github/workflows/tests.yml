@@ -32,6 +32,11 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
+      # xgboost's macOS wheels need the OpenMP runtime, which the runner lacks
+      - name: Install OpenMP (macOS)
+        if: runner.os == 'macOS'
+        run: brew install libomp
+
       - name: Install minimum dependency versions
         if: matrix.deps == 'minimum'
         run: >
