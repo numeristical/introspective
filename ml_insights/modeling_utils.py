@@ -5,6 +5,7 @@ from scipy.stats import beta, binom
 from sklearn.metrics import precision_recall_curve
 from sklearn.base import clone
 import warnings
+from .utils import is_categorical_dtype
 
 def plot_pr_curve(truth_vec, score_vec,
                   x_axis='precision', **kwargs):
@@ -128,6 +129,10 @@ def histogram_pair(value_vec, binary_vec, bins, smoothing_const=.01,
         yerr_mat_temp = beta.interval(1-error_bar_alpha,out1[0]+1,out0[0]+1)
         yerr_mat = np.vstack((yerr_mat_temp[0],yerr_mat_temp[1])) - probs
         yerr_mat[0,:] = -yerr_mat[0,:]
+        # The smoothed estimate can fall just outside the Beta interval
+        # (e.g. bins with all 0s or all 1s); matplotlib rejects negative
+        # error-bar lengths, so clip them at zero.
+        yerr_mat = np.clip(yerr_mat, 0, None)
         plt.errorbar(bin_centers[:len(probs)], probs,
                      yerr=yerr_mat, capsize=5)
         plt.xlim(bin_leftpts[0], bin_rightpts[-1])
@@ -325,65 +330,6 @@ def ice_plot(model, base_data, column_names, range_pts,
                     bottom=ylims[0], alpha=hist_alpha, color=hist_color)
 
 
-def get_range_dict(df_in, max_pts=200, min_quantile=None, max_quantile=None):
-    """Get reasonable ranges for all columns for ICE plot.
-
-    This function looks at a dataframe, and generates numpy arrays
-    for each column based on the min.
-
-    Parameters
-    ----------
-
-    df_in : DataFrame
-        A dataframe containing the relevant columns.
-
-    max_pts : int, default is 200
-        For both numerical and categorical (string) data,  if the 
-        number of unique values is less than max_pts, it will choose
-        all unique values.  Otherwise, for numerical data it will
-        choose max_pts values linearly spaced between the min and max
-        values in df and for categorical (string) data, it will choose
-        the max_pts most common unique values.
-        
-    min_quantile: float, default is None
-        The quantile of the data to use for the minimum point.  Default
-        is None, which means to just use the min.  This may be a poor 
-        choice if there is a very low outlier value.
-        
-    max_quantile: float, default is None
-        Analogous to min_quantile.
-
-
-    Returns
-    -------
-
-    rd : dict
-        A dictionary with the column names as keys and numpy arrays as
-        values. This dictionary can then be used as the "range_dict"
-        in the `ice_plot` function
-
-    """
-    rd = {}
-    for col in df_in.columns:
-        vals = df_in[col]
-        has_nan = np.any(np.isnan(vals))
-        if df_in.dtypes[col] == 'O':
-            rd[col] = np.array(vals.value_counts().index[:max_pts])
-        else:
-            left_val = np.min(vals) if min_quantile is None else np.nanquantile(vals, min_quantile)
-            right_val = np.max(vals) if max_quantile is None else np.nanquantile(vals, max_quantile)
-            mask = (vals>=left_val) & (vals<=right_val)
-            unique_vals = np.unique(vals[mask])
-            if len(unique_vals) < max_pts:
-                rd[col] = unique_vals
-            else: 
-                vec = np.linspace(left_val,right_val,max_pts)
-                if has_nan:
-                    rd[col] = np.concatenate((vec,[np.nan]))
-                else:
-                    rd[col] = vec
-                
-    return rd
 def get_range_dict(df_in, max_pts=200):
     """Get reasonable ranges for all columns for ICE plot.
 
@@ -416,7 +362,7 @@ def get_range_dict(df_in, max_pts=200):
     """
     rd = {}
     for col in df_in.columns:
-        if df_in.dtypes[col] == 'O':
+        if is_categorical_dtype(df_in.dtypes[col]):
             rd[col] = np.array(df_in[col].value_counts().index[:max_pts])
         else:
             unique_vals = np.unique(df_in[col])
@@ -425,22 +371,6 @@ def get_range_dict(df_in, max_pts=200):
             else: 
                 rd[col] = np.linspace(np.min(df_in[col]),np.max(df_in[col]),max_pts) 
     return rd
-
-def get_stratified_foldnums(y, num_folds, random_state=42):
-    """Given an outcome vector y, assigns each data point to a fold in a stratified manner.
-    
-    Assumes that y contains only integers between 0 and num_classes-1
-    """
-    np.random.seed(random_state)
-    fn_vec = -1 * np.ones(len(y))
-    for y_val in np.unique(y):
-        curr_yval_indices = np.where(y==y_val)[0]
-        np.random.shuffle(curr_yval_indices)
-        index_indices = np.round((len(curr_yval_indices)/num_folds)*np.arange(num_folds+1)).astype(int)
-        for i in range(num_folds):
-            fold_to_assign = i if ((y_val%2)==0) else (num_folds-i-1)
-            fn_vec[curr_yval_indices[index_indices[i]:index_indices[i+1]]] = fold_to_assign
-    return(fn_vec)
 
 def cv_predictions(model, X, y, num_cv_folds=5, stratified=True, clone_model=False, random_state=42):
     """Creates a vector of cross-validated predictions given the model and data.

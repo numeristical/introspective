@@ -5,6 +5,12 @@ import pandas as pd
 from .utils import _gca, is_classifier, is_regressor
 
 
+def _warn_deprecated(name, advice):
+    warnings.warn(
+        "{} is deprecated and will be removed in ml_insights 2.0.0.{}".format(name, ' ' + advice if advice else ''),
+        FutureWarning, stacklevel=3)
+
+
 class ModelXRay(object):
     """This class executes a model over a broad range of modified data points to analyze aspects of its performance.
 
@@ -40,6 +46,7 @@ class ModelXRay(object):
     """
 
     def __init__(self, model, data, columns=None, resolution=100, normalize_loc=None, pred_col_name = None, pred_col_index=1):
+        _warn_deprecated('ModelXRay', 'Use ml_insights.ice_plot for feature dependence plots.')
 
         self.model = model
         self.data = data
@@ -82,7 +89,12 @@ class ModelXRay(object):
         rows = []
         for val in values:
             sim_row = row.copy()
-            sim_row[col_idx] = val
+            # col_idx is a position; for a Series, pandas >= 3 would treat
+            # an integer key as a label, so set the value positionally
+            if isinstance(sim_row, pd.Series):
+                sim_row.iloc[col_idx] = val
+            else:
+                sim_row[col_idx] = val
             rows.append(sim_row)
         # If the row is a Series, make it into a DF
         if type(rows[0]) == pd.Series:
@@ -254,8 +266,14 @@ class ModelXRay(object):
             fig = ax.get_figure()
             fig.set_figwidth(10)
             fig.set_figheight(max(6, int(math.ceil(num_features*0.5))))
-        ax.boxplot(plot_data, notch=0, sym='+', vert=0, whis=1.5)
-        ax.set_yticklabels([columns[idx] for idx in sortind][-num_features:]);
+        try:
+            # matplotlib >= 3.10; `vert` is deprecated and removed in 3.13
+            ax.boxplot(plot_data, notch=0, sym='+', orientation='horizontal',
+                       whis=1.5)
+        except TypeError:
+            ax.boxplot(plot_data, notch=0, sym='+', vert=False, whis=1.5)
+        ax.set_yticks(np.arange(1, len(plot_data) + 1),
+                      labels=[columns[idx] for idx in sortind][-num_features:])
 
 
     def feature_dependence_plots(self, y_scaling='none', show_base_points=True, pts_selected='sample',
@@ -326,7 +344,7 @@ class ModelXRay(object):
         '''
         data_row_1 = self._get_data_rows(index_1)
         data_row_2 = self._get_data_rows(index_2)
-        return explain_prediction_difference(self.model, data_row_1, data_row_2, tol, verbose, decimals, self.pred_col_index)
+        return _explain_prediction_difference(self.model, data_row_1, data_row_2, tol, verbose, decimals, self.pred_col_index)
 
 
 def importance_distribution_of_variable(model_result_array):
@@ -336,6 +354,15 @@ def importance_distribution_of_variable(model_result_array):
 
 
 def explain_prediction_difference(model, data_row_1, data_row_2, tol=.03, verbose=True, decimals = 4, pred_col_index=1):
+    '''Deprecated: will be removed in ml_insights 2.0.0.
+
+    See `_explain_prediction_difference` for details.'''
+    _warn_deprecated('explain_prediction_difference', '')
+    return _explain_prediction_difference(model, data_row_1, data_row_2, tol,
+                                          verbose, decimals, pred_col_index)
+
+
+def _explain_prediction_difference(model, data_row_1, data_row_2, tol=.03, verbose=True, decimals = 4, pred_col_index=1):
     '''Given a model and two single row data frames, this function gives an explanation
         of the factors contributing to the difference in the predictions.
 
@@ -418,6 +445,7 @@ def explain_prediction_difference_xgboost(model, data_row_1, data_row_2, tol=.03
         and the current point becomes the new point with the new feature value.  This is repeated until the new
         target value is within a factor of 1+tol of the second point.
         '''
+    _warn_deprecated('explain_prediction_difference_xgboost', '')
     column_names = data_row_1.columns
     num_columns = len(column_names)
 

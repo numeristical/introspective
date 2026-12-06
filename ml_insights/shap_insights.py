@@ -1,11 +1,19 @@
 import numpy as np
 import pandas as pd
 
-try:
-    import xgboost as xgb
 
-except ImportError:
-    xgb_installed = False
+def _xgb():
+    """Import xgboost on first use, so that importing ml_insights does not
+    need it (or fail when it is installed but cannot load, e.g. without
+    OpenMP on macOS)."""
+    try:
+        import xgboost
+    except ImportError as e:
+        raise ImportError(
+            "This function needs xgboost: pip install 'ml_insights[xgboost]'"
+        ) from e
+    return xgboost
+
 
 def consolidate_reason_scores(df_ind_expl, dict_map):
     reason_list = dict_map.keys()
@@ -29,7 +37,7 @@ def cv_column_shap(xgbcv, X_pr, fn):
     results = np.zeros((X_pr.shape[0], xgbcv.num_features+1))
     fold_set = np.unique(fn)
     for fold in fold_set:
-        X_te = xgb.DMatrix(X_pr[fn == fold].values)
+        X_te = _xgb().DMatrix(X_pr[fn == fold].values)
         fold_results = xgbcv.model_dict[fold].get_booster().predict(X_te, pred_contribs=True, validate_features=False)
         results[fn==fold] = fold_results
     return results
@@ -42,7 +50,7 @@ def predict_reasons_cv(xgbcv, X_pr, fn, reason_map, thresh, delimiter=';'):
     return(reason_list_vec)
 
 def predict_reason_strings(xgbmodel, X_pr, reason_map, thresh, delimiter=';', direction='greater'):
-    X_pr_dmat = xgb.DMatrix(X_pr)
+    X_pr_dmat = _xgb().DMatrix(X_pr)
     shap_val_mat = xgbmodel.get_booster().predict(X_pr_dmat, pred_contribs=True, validate_features=False)
     df_shap_val = pd.DataFrame(shap_val_mat[:,:-1], columns = X_pr.columns)
     df_reason_scores = consolidate_reason_scores(df_shap_val,reason_map)
@@ -51,12 +59,12 @@ def predict_reason_strings(xgbmodel, X_pr, reason_map, thresh, delimiter=';', di
 
 def get_reason_score_matrix(xgbmodel, X_pr, validate=False):
     if (type(X_pr)==pd.DataFrame):
-        X_test_dmat = xgb.DMatrix(X_pr)
+        X_test_dmat = _xgb().DMatrix(X_pr)
         reason_list = list(X_pr.columns) + ['Intercept']
         reas_mat = xgbmodel.get_booster().predict(X_test_dmat, pred_contribs=True, validate_features=validate)
     else:
         reason_list = ['f'+str(i) for i in range(X_pr.shape[1])] + ['Intercept']
-        X_test_dmat = xgb.DMatrix(X_pr, feature_names = reason_list[:-1])
+        X_test_dmat = _xgb().DMatrix(X_pr, feature_names = reason_list[:-1])
         reas_mat = xgbmodel.get_booster().predict(X_test_dmat, pred_contribs=True, validate_features=validate)
     return(pd.DataFrame(reas_mat, columns=reason_list))
 
