@@ -3,32 +3,35 @@
 
 Welcome to ML-Insights!
 
-This package contains two main sets of tools:
+This package contains tools to calibrate and understand machine learning models:
 
-- SplineCalib: Spline-based Probability Calibration
-- ModelXRay: Model Interpretability
+- **SplineCalib**: spline-based probability calibration
+- **Model evaluation and interpretation**: ICE plots, reliability diagrams, cross-validated predictions, and SHAP-based reason codes for xgboost models
 
 ## Probability Calibration
 
 For probability calibration, use the SplineCalib class.  Detailed documentation is available here:
 [https://ml-insights.readthedocs.io](https://ml-insights.readthedocs.io)
 
+    >>> import ml_insights as mli
+    >>> sc = mli.SplineCalib()
+    >>> sc.fit(preds_calib, y_calib)
+    >>> calibrated = sc.calibrate(preds_test)
+    >>> mli.plot_reliability_diagram(y_test, calibrated)
+
+`SplineCalib` is also available on its own in the [splinecalib](https://github.com/numeristical/splinecalib) package.
+
 Find more detailed examples here:
 [https://github.com/numeristical/introspective/tree/master/examples](https://github.com/numeristical/introspective/tree/master/examples)
 
 ## Model Interpretation
 
-For understanding black-box models, the main entry point is the `ModelXRay` class.  Instantiate it with the model and data.  The data can be what the model was trained with, but intended to be used for out of bag or test data to see how the model performs when one feature is changed, holding everything else constant.
+To see how a model's prediction changes as one feature varies (holding everything else constant), use individual conditional expectation (ICE) plots:
 
-    >>> import ml_insights as mli
-    >>> xray = mli.ModelXRay(model, data.sample(500))
-    >>> xray.feature_dependence_plots()
+    >>> range_dict = mli.get_range_dict(X_test)
+    >>> mli.ice_plot(model, X_test.sample(3), X_test.columns, range_dict)
 
-![mli_screenshot](mli_screenshot.png)
-
-Find more detailed examples here:
-[https://github.com/numeristical/introspective/tree/master/examples](https://github.com/numeristical/introspective/tree/master/examples)
-
+**Deprecated:** `ModelXRay`, `explain_prediction_difference` and `explain_prediction_difference_xgboost` still work but issue a `FutureWarning`, and will be removed in ml_insights 2.0.0. Use `ice_plot` instead of `ModelXRay`.
 
 ## Other Documentation
 
@@ -55,7 +58,7 @@ Feel free to fork and contribute!
 License
 =======
 
-Free software: `MIT license <LICENSE>`_
+Free software: [MIT license](LICENSE)
 
 Developed By
 ============

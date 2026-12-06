@@ -58,28 +58,35 @@ def test_estimator_type_detection(classifier, regressor):
     assert is_regressor(regressor) and not is_classifier(regressor)
 
 
+# ModelXRay and explain_prediction_difference* are deprecated (removal in
+# 2.0.0); these tests check they still work and that they warn.
+
 def test_model_xray_classifier(classifier, data):
     X, _, _ = data
-    xray = mli.ModelXRay(classifier, X.iloc[:200], resolution=20)
+    with pytest.warns(FutureWarning, match="ModelXRay is deprecated"):
+        xray = mli.ModelXRay(classifier, X.iloc[:200], resolution=20)
     # classifiers must be evaluated with predict_proba (probabilities)
     preds = np.concatenate([np.ravel(r[1]) for r in xray.results.values()])
     assert preds.min() >= 0 and preds.max() <= 1
     assert not np.all(np.isin(preds, [0, 1]))
     xray.feature_effect_summary()
     xray.feature_dependence_plots(num_pts=3)
+    xray.explain_prediction_difference(0, 1, verbose=False)
 
 
 def test_model_xray_regressor(regressor, data):
     X, _, _ = data
-    xray = mli.ModelXRay(regressor, X.iloc[:200], resolution=20)
+    with pytest.warns(FutureWarning, match="ModelXRay is deprecated"):
+        xray = mli.ModelXRay(regressor, X.iloc[:200], resolution=20)
     xray.feature_effect_summary()
     xray.feature_dependence_plots(num_pts=3)
 
 
 def test_explain_prediction_difference(classifier, data):
     X, _, _ = data
-    mli.explain_prediction_difference(classifier, X.iloc[0], X.iloc[1],
-                                      verbose=False)
+    with pytest.warns(FutureWarning, match="explain_prediction_difference is deprecated"):
+        mli.explain_prediction_difference(classifier, X.iloc[0], X.iloc[1],
+                                          verbose=False)
 
 
 def test_ice_plot_and_range_dict(classifier, data):
@@ -162,5 +169,6 @@ def test_xgboost_reason_codes(data):
     cv_reasons = mli.predict_reasons_cv(cvm, X, folds, reason_map, 0.0)
     assert len(cv_reasons) == len(y_class)
 
-    mli.explain_prediction_difference_xgboost(model, X.iloc[[0]], X.iloc[[1]],
-                                              verbose=False)
+    with pytest.warns(FutureWarning, match="explain_prediction_difference_xgboost is deprecated"):
+        mli.explain_prediction_difference_xgboost(model, X.iloc[[0]], X.iloc[[1]],
+                                                  verbose=False)
